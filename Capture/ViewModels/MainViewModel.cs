@@ -43,8 +43,10 @@ public partial class MainViewModel : ObservableObject
     private readonly IScreenRecordService _screenRecord;
     private readonly ISettingsService _settings;
     private readonly ITrayHost _trayHost;
+    private readonly IUpdateService _updateService;
 
     private readonly List<RequestCaptureWindow> _requestCaptureWindows = new();
+    private UpdateWindow? _updateWindow;
 
     // 영역 오버레이를 캡쳐와 공유하므로, 완료 콜백에서 "캡쳐"와 "녹화 대기 진입"을 구분하는 플래그.
     private bool _recordingRequested;
@@ -104,6 +106,10 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _canSecondary = true;
 
+    public bool IsThemeDark => _settings.Theme == ThemePreference.Dark;
+    public bool IsThemeLight => _settings.Theme == ThemePreference.Light;
+    public bool IsThemeSystem => _settings.Theme == ThemePreference.System;
+
     public MainViewModel(
         ICaptureModeService captureMode,
         IScreenCaptureService screenCapture,
@@ -112,7 +118,8 @@ public partial class MainViewModel : ObservableObject
         IFileSaveService fileSave,
         IScreenRecordService screenRecord,
         ISettingsService settings,
-        ITrayHost trayHost)
+        ITrayHost trayHost,
+        IUpdateService updateService)
     {
         _captureMode = captureMode;
         _screenCapture = screenCapture;
@@ -122,6 +129,7 @@ public partial class MainViewModel : ObservableObject
         _screenRecord = screenRecord;
         _settings = settings;
         _trayHost = trayHost;
+        _updateService = updateService;
 
         // ScreenRecorderLib 의 완료/실패/상태 이벤트는 인코더 백그라운드 스레드에서 올 수 있어
         // UI 바인딩 갱신을 UI 스레드로 마샬링한다(OnRecordStateChanged/완료 콜백 내부에서).
@@ -477,6 +485,49 @@ public partial class MainViewModel : ObservableObject
                 WpfMessageBox.Show($"이미지 로드 실패: {ex.Message}", "오류");
             }
         }
+    }
+
+    [RelayCommand]
+    private void SetTheme(string? mode)
+    {
+        if (!Enum.TryParse<ThemePreference>(mode, ignoreCase: true, out var pref))
+            return;
+
+        _settings.Theme = pref;
+        _settings.Save();
+        ThemeManager.ApplyTheme(pref);
+        OnPropertyChanged(nameof(IsThemeDark));
+        OnPropertyChanged(nameof(IsThemeLight));
+        OnPropertyChanged(nameof(IsThemeSystem));
+    }
+
+    [RelayCommand]
+    private void CheckForUpdates()
+    {
+        // 트레이 ContextMenu 닫힘 이후 포커스 경합 없이 창을 띄우기 위해 한 틱 지연.
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(
+            new Action(ShowUpdateWindow),
+            DispatcherPriority.Background);
+    }
+
+    private void ShowUpdateWindow()
+    {
+        if (_updateWindow != null)
+        {
+            if (_updateWindow.WindowState == System.Windows.WindowState.Minimized)
+                _updateWindow.WindowState = System.Windows.WindowState.Normal;
+            _updateWindow.Activate();
+            return;
+        }
+
+        var win = new UpdateWindow(
+            _updateService,
+            isRecording: () => _screenRecord.IsRecording,
+            exitApp: ExitApp);
+        win.Closed += (_, _) => _updateWindow = null;
+        _updateWindow = win;
+        win.Show();
+        win.Activate();
     }
 
     [RelayCommand]

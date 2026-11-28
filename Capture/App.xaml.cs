@@ -10,10 +10,12 @@
 
 using System.IO;
 using System.Windows;
+using Capture.Models;
 using Capture.Services;
 using Capture.ViewModels;
 using Capture.Views;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Win32;
 // WinForms 충돌 타입 명시 억제
 using Application = System.Windows.Application;
 using StartupEventArgs = System.Windows.StartupEventArgs;
@@ -77,6 +79,7 @@ public partial class App : Application
         collection.AddSingleton<IFileSaveService, FileSaveService>();
         collection.AddSingleton<IScreenRecordService, ScreenRecordService>();
         collection.AddSingleton<ISettingsService, SettingsService>();
+        collection.AddSingleton<IUpdateService, UpdateService>();
         // IEmailService 제거 — 사용자 결정 2026-04-25 (ADR-006)
         collection.AddSingleton<LegacySettingsImporter>();
 
@@ -90,6 +93,10 @@ public partial class App : Application
         var settings = _services.GetRequiredService<ISettingsService>();
         settings.Load();
 
+        // design.onulkit.com 테마 적용 (기본 Dark) 및 Windows 테마 변경 추종(System 모드)
+        ThemeManager.ApplyTheme(settings.Theme);
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+
         // 레거시 설정 1회 마이그레이션 (ADR-110)
         var importer = _services.GetRequiredService<LegacySettingsImporter>();
         importer.TryMigrate();
@@ -101,10 +108,11 @@ public partial class App : Application
         var clipboard    = _services.GetRequiredService<IClipboardService>();
         var fileSave     = _services.GetRequiredService<IFileSaveService>();
         var screenRecord = _services.GetRequiredService<IScreenRecordService>();
+        var updateSvc    = _services.GetRequiredService<IUpdateService>();
 
         // NullTrayHost: TaskbarIcon 은 MainWindow XAML 이 직접 관리
         var nullTray = new NullTrayHost();
-        var mainVm = new MainViewModel(captureMode, screenCap, windowEnum, clipboard, fileSave, screenRecord, settings, nullTray);
+        var mainVm = new MainViewModel(captureMode, screenCap, windowEnum, clipboard, fileSave, screenRecord, settings, nullTray, updateSvc);
 
         // MainViewModel 받는 생성자로 — TrayIcon.DataContext 동시 할당
         _mainWindow = new MainWindow(mainVm);
@@ -183,16 +191,34 @@ public partial class App : Application
             if (File.Exists(path) && new FileInfo(path).Length > 1024 * 1024)
                 File.Delete(path);
             File.AppendAllText(path,
-                $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss} [{source}] v{typeof(App).Assembly.GetName().Version}{Environment.NewLine}{ex}{Environment.NewLine}");
+                $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss} [{source}] {UpdateService.GetCurrentTag()}{Environment.NewLine}{ex}{Environment.NewLine}");
         }
         catch { /* 로그 실패가 또 다른 예외를 만들지 않도록 */ }
     }
 
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != UserPreferenceCategory.General) return;
+        if (ThemeManager.CurrentPreference != ThemePreference.System) return;
+        Dispatcher.BeginInvoke(() => ThemeManager.ApplyTheme(ThemePreference.System));
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _hotKey?.Stop();
         _services?.GetService<ISettingsService>()?.Save();
         _services?.Dispose();
+
+        if (_extractedFileLocks != null)
+        {
+            foreach (var fs in _extractedFileLocks)
+            {
+                try { fs.Dispose(); } catch { }
+            }
+            _extractedFileLocks.Clear();
+            _extractedFileLocks = null;
+        }
 
         if (_singleInstanceMutex != null)
         {

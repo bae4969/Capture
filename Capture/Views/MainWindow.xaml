@@ -33,6 +33,16 @@
                     <Separator/>
                     <MenuItem Header="Load from image file" Command="{Binding LoadFromFileCommand}"/>
                     <Separator/>
+                    <MenuItem Header="Theme">
+                        <MenuItem Header="Dark" IsCheckable="True" IsChecked="{Binding IsThemeDark, Mode=OneWay}"
+                                  Command="{Binding SetThemeCommand}" CommandParameter="Dark"/>
+                        <MenuItem Header="Light" IsCheckable="True" IsChecked="{Binding IsThemeLight, Mode=OneWay}"
+                                  Command="{Binding SetThemeCommand}" CommandParameter="Light"/>
+                        <MenuItem Header="System" IsCheckable="True" IsChecked="{Binding IsThemeSystem, Mode=OneWay}"
+                                  Command="{Binding SetThemeCommand}" CommandParameter="System"/>
+                    </MenuItem>
+                    <MenuItem Header="Check for updates..." Command="{Binding CheckForUpdatesCommand}"/>
+                    <Separator/>
                     <MenuItem Header="Exit" Command="{Binding ExitAppCommand}"/>
                 </ContextMenu>
             </tb:TaskbarIcon.ContextMenu>
