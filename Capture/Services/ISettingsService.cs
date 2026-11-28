@@ -3,6 +3,7 @@
 // ADR-108: appsettings.json + DPAPI (ProtectedData) — migration-mapping.md §8-1
 
 using System.Drawing;
+using Capture.Models;
 
 namespace Capture.Services;
 
@@ -30,6 +31,9 @@ public interface ISettingsService
     bool IsHistogramLogScale { get; set; }
     // 11차: IsHistogramRgbMode (bool) → HistogramChannel (int 0~3) Gray/R/G/B 순환
     int HistogramChannel { get; set; }
+
+    // design.onulkit.com 테마 설정 (기본 Dark)
+    ThemePreference Theme { get; set; }
 
     void Load();
     void Save();

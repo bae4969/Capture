@@ -35,9 +35,8 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      # PR open/synchronize/reopened 시에만 publish + artifact 업로드.
-      # closed/merged 시점에는 PR head sha 의 마지막 빌드 artifact 를 재사용해 동일 SHA 를 두 번
-      # 빌드하지 않는다.
+      # PR open/synchronize/reopened 시 빌드 검증 및 리뷰용 artifact 업로드.
+      # 머지 시점에는 확정된 릴리스 태그(vYYYY.MM.DD-<sha7>)를 EXE 메타데이터에 심어 새로 publish 한다.
       - name: Publish (Portable single EXE)
         if: github.event.action != 'closed'
         run: dotnet publish Capture/Capture.csproj -p:PublishProfile=Portable
@@ -54,38 +53,38 @@ jobs:
 
       # ── 아래는 PR 머지 시점에만 동작 ────────────────────────────────────────
 
-      # 머지 시점: 새로 빌드하지 않고 PR 의 마지막 synchronize/opened run 의 artifact 를 다운로드.
-      # 같은 head_sha 의 가장 최신 ci.yml run 을 gh CLI 로 찾아 download.
-      - name: Download portable EXE from PR build
-        if: github.event.pull_request.merged == true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          head_sha="${{ github.event.pull_request.head.sha }}"
-          artifact_name="Capture-Portable-$head_sha"
-          run_id=$(gh run list --workflow ci.yml --json databaseId,headSha,conclusion --limit 100 \
-            --jq "[.[] | select(.headSha==\"$head_sha\" and .conclusion==\"success\")][0].databaseId")
-          if [ -z "$run_id" ]; then
-            echo "no successful prior run for head_sha=$head_sha — fallback to fresh publish"
-            dotnet publish Capture/Capture.csproj -p:PublishProfile=Portable
-          else
-            echo "downloading $artifact_name from run_id=$run_id"
-            mkdir -p build/Portable
-            gh run download "$run_id" -n "$artifact_name" -D build/Portable
-          fi
-
       - name: Compute next tag (date + merge sha7, KST)
         id: tag
         if: github.event.pull_request.merged == true
         shell: bash
         run: |
           today=$(TZ=Asia/Seoul date +%Y.%m.%d)
+          asm_ver="$(TZ=Asia/Seoul date +%Y).$((10#$(TZ=Asia/Seoul date +%m))).$((10#$(TZ=Asia/Seoul date +%d)))"
           sha="${{ github.event.pull_request.merge_commit_sha }}"
           short_sha="${sha:0:7}"
           new="v${today}-${short_sha}"
           echo "new_tag=$new" >> "$GITHUB_OUTPUT"
-          echo "Next tag: $new"
+          echo "assembly_version=$asm_ver" >> "$GITHUB_OUTPUT"
+          echo "Next tag: $new (Version=$asm_ver)"
+
+      # 머지 시점: 확정된 릴리스 태그(vYYYY.MM.DD-<sha7>)를 EXE 메타데이터에 주입해 publish 한다.
+      # (인앱 업데이터가 현재 버전 태그와 최신 릴리스 태그를 정확히 비교하기 위해 필요)
+      - name: Publish release EXE with version metadata
+        if: github.event.pull_request.merged == true
+        run: >-
+          dotnet publish Capture/Capture.csproj
+          -p:PublishProfile=Portable
+          -p:Version=${{ steps.tag.outputs.assembly_version }}
+          -p:InformationalVersion=${{ steps.tag.outputs.new_tag }}
+          -p:IncludeSourceRevisionInInformationalVersion=false
+
+      - name: Generate SHA256 checksums
+        if: github.event.pull_request.merged == true
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash build/Portable/Capture.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Capture.exe" | Set-Content -Path build/Portable/SHA256SUMS.txt -Encoding ascii
+          Get-Content build/Portable/SHA256SUMS.txt
 
       - name: Create and push tag
         if: github.event.pull_request.merged == true
@@ -103,7 +102,9 @@ jobs:
           tag_name: ${{ steps.tag.outputs.new_tag }}
           name: ${{ steps.tag.outputs.new_tag }}
           target_commitish: ${{ github.event.pull_request.merge_commit_sha }}
-          files: build/Portable/Capture.exe
+          files: |
+            build/Portable/Capture.exe
+            build/Portable/SHA256SUMS.txt
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

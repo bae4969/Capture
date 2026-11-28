@@ -5,6 +5,7 @@
 
 using System.Text;
 using System.Windows;
+using Capture.Services;
 using Capture.ViewModels;
 using WpfKeyEventArgs = System.Windows.Input.KeyEventArgs;
 using WpfKey = System.Windows.Input.Key;
@@ -22,6 +23,7 @@ public partial class HistogramListWindow : Window
     public HistogramListWindow(HistogramViewModel vm)
     {
         InitializeComponent();
+        ThemeManager.ApplyWindowTitleBar(this);
         _vm = vm;
         BuildText();
 

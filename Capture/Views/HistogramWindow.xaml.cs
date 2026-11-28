@@ -8,6 +8,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Capture.Services;
 using Capture.ViewModels;
 // HistogramChannel enum 직접 참조 — Capture.ViewModels 네임스페이스
 using WpfBrushes = System.Windows.Media.Brushes;
@@ -24,6 +25,7 @@ public partial class HistogramWindow : Window
     public HistogramWindow(HistogramViewModel vm)
     {
         InitializeComponent();
+        ThemeManager.ApplyWindowTitleBar(this);
         ViewModel = vm;
         DataContext = vm;
         vm.PropertyChanged += (_, e) =>
@@ -37,11 +39,17 @@ public partial class HistogramWindow : Window
         // ShowListRequested 이벤트 구독 → HistogramListWindow 띄움
         vm.ShowListRequested += OnShowListRequested;
 
+        // 테마 변경 시 Gray 채널 막대 색상을 다시 그린다 (메모리 누수 방지를 위해 Closed 시 해제).
+        ThemeManager.ThemeChanged += OnThemeChanged;
+        Closed += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
+
         // ComputeFromBitmap 가 ctor 호출 전에 이미 Bins 를 채운 경우(타이밍),
         // PropertyChanged 가 구독 전 발화돼 한 번도 안 그려진다.
         // Loaded 시점(Canvas ActualWidth/Height 확정 후) 1회 강제 호출로 보장.
         Loaded += (_, _) => DrawHistogram();
     }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => DrawHistogram();
 
     private void HistogramCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -57,13 +65,17 @@ public partial class HistogramWindow : Window
         double canvasW = HistogramCanvas.ActualWidth;
         if (canvasH <= 0 || canvasW <= 0) return;
 
+        var grayBarColor = ThemeManager.IsDarkActive
+            ? System.Windows.Media.Color.FromArgb(255, 224, 224, 228)
+            : System.Windows.Media.Color.FromArgb(255, 30, 30, 30);
+
         // 11차 (followup 2차+): 채널 순환 (Gray → R → G → B → Gray ...) 단일 채널 표시
         (int[]? bins, System.Windows.Media.Color color, string? label) = ViewModel.Channel switch
         {
             HistogramChannel.R => (ViewModel.RedBins,   System.Windows.Media.Color.FromArgb(255, 220,  50,  50), "R"),
             HistogramChannel.G => (ViewModel.GreenBins, System.Windows.Media.Color.FromArgb(255,  50, 180,  50), "G"),
             HistogramChannel.B => (ViewModel.BlueBins,  System.Windows.Media.Color.FromArgb(255,  50, 100, 220), "B"),
-            _                  => (ViewModel.Bins,      System.Windows.Media.Color.FromArgb(255,  30,  30,  30), null),
+            _                  => (ViewModel.Bins,      grayBarColor, null),
         };
         if (bins == null) return;
         DrawChannelInArea(bins, color, label, 0, canvasH, canvasW);
