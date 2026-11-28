@@ -12,9 +12,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event.action != 'closed' }}
 
-# Release·tag push 권한 필요
+# Release·tag push 및 머지 후 PR 아티팩트 삭제 권한 필요
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -49,23 +50,24 @@ jobs:
           name: Capture-Portable-${{ github.event.pull_request.head.sha }}
           path: build/Portable/Capture.exe
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       # ── 아래는 PR 머지 시점에만 동작 ────────────────────────────────────────
 
       - name: Compute next tag (date + merge sha7, KST)
         id: tag
         if: github.event.pull_request.merged == true
-        shell: bash
+        shell: pwsh
         run: |
-          today=$(TZ=Asia/Seoul date +%Y.%m.%d)
-          asm_ver="$(TZ=Asia/Seoul date +%Y).$((10#$(TZ=Asia/Seoul date +%m))).$((10#$(TZ=Asia/Seoul date +%d)))"
-          sha="${{ github.event.pull_request.merge_commit_sha }}"
-          short_sha="${sha:0:7}"
-          new="v${today}-${short_sha}"
-          echo "new_tag=$new" >> "$GITHUB_OUTPUT"
-          echo "assembly_version=$asm_ver" >> "$GITHUB_OUTPUT"
-          echo "Next tag: $new (Version=$asm_ver)"
+          $kst = [System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Korea Standard Time')
+          $today = $kst.ToString('yyyy.MM.dd')
+          $asmVer = $kst.ToString('yyyy.M.d')
+          $sha = '${{ github.event.pull_request.merge_commit_sha }}'
+          $shortSha = $sha.Substring(0, 7)
+          $new = "v${today}-${shortSha}"
+          "new_tag=$new" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "assembly_version=$asmVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Next tag: $new (Version=$asmVer)"
 
       # 머지 시점: 확정된 릴리스 태그(vYYYY.MM.DD-<sha7>)를 EXE 메타데이터에 주입해 publish 한다.
       # (인앱 업데이터가 현재 버전 태그와 최신 릴리스 태그를 정확히 비교하기 위해 필요)
@@ -108,3 +110,27 @@ jobs:
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cleanup PR artifact
+        if: github.event.pull_request.merged == true
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          artifact_name="Capture-Portable-$head_sha"
+          run_id=$(gh run list --workflow ci.yml --json databaseId,headSha,conclusion --limit 100 \
+            --jq "[.[] | select(.headSha==\"$head_sha\" and .conclusion==\"success\")][0].databaseId") || run_id=""
+          if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
+            artifact_id=$(gh api "repos/${{ github.repository }}/actions/runs/$run_id/artifacts" \
+              --jq "[.artifacts[] | select(.name==\"$artifact_name\" and .expired==false)][0].id") || artifact_id=""
+            if [ -n "$artifact_id" ] && [ "$artifact_id" != "null" ]; then
+              gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$artifact_id"
+              echo "Deleted PR artifact $artifact_name (id=$artifact_id, run_id=$run_id)"
+            else
+              echo "No active PR artifact found for $artifact_name in run_id=$run_id"
+            fi
+          else
+            echo "No prior successful PR run found for head_sha=$head_sha"
+          fi
