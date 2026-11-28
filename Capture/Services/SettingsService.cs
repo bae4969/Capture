@@ -8,6 +8,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Capture.Models;
 
 namespace Capture.Services;
 
@@ -35,6 +36,8 @@ public class SettingsService : ISettingsService
     public bool IsHistogramLogScale { get; set; } = false;
     // 11차: IsHistogramRgbMode (bool) → HistogramChannel (int 0~3) Gray/R/G/B
     public int HistogramChannel { get; set; } = 0;
+    // design.onulkit.com 테마 설정 (기본 Dark)
+    public ThemePreference Theme { get; set; } = ThemePreference.Dark;
 
     // DPAPI 암호화 저장용 (Base64)
     private string _encryptedPassword = string.Empty;
@@ -107,6 +110,11 @@ public class SettingsService : ISettingsService
             {
                 HistogramChannel = hRgb.GetBoolean() ? 1 : 0; // R or Gray
             }
+            if (root.TryGetProperty("Theme", out var themeProp)
+                && Enum.TryParse<ThemePreference>(themeProp.GetString(), ignoreCase: true, out var parsedTheme))
+            {
+                Theme = parsedTheme;
+            }
         }
         catch
         {
@@ -128,7 +136,8 @@ public class SettingsService : ISettingsService
             AutoSavePath,
             OverlayPenColor = OverlayPenColor.ToArgb(),
             IsHistogramLogScale,           // ← 9차 추가
-            HistogramChannel               // ← 11차: int 0~3 (Gray/R/G/B)
+            HistogramChannel,              // ← 11차: int 0~3 (Gray/R/G/B)
+            Theme = Theme.ToString()
         };
         string json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(_settingsPath, json);

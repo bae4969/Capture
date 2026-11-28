@@ -20,7 +20,8 @@
         MouseMove="Window_MouseMove"
         MouseLeftButtonUp="Window_MouseLeftButtonUp">
 
-    <Border Background="#EE202020" CornerRadius="6" Padding="8,6" BorderBrush="#FF3C3C3C" BorderThickness="1">
+    <Border Background="{DynamicResource BaeBg}" CornerRadius="8" Padding="8,6"
+            BorderBrush="{DynamicResource BaeBorder}" BorderThickness="1">
         <Grid>
 
             <!-- 펼침(기본, 대기): 시작/재개·중단 버튼 + 경과시간 + 접기. 상태는 테두리 색으로 표시. -->
@@ -29,6 +30,7 @@
 
                 <!-- 주 버튼: ▶ 시작/재개 · ⏸ 일시정지 — 상태에 따라 아이콘·동작 전환(PrimaryAction). -->
                 <Button Content="{Binding PrimaryIcon}"
+                        Style="{StaticResource CompactIconButton}"
                         Command="{Binding PrimaryActionCommand}"
                         IsEnabled="{Binding CanPrimary}"
                         FontFamily="Segoe UI Symbol" FontSize="13"
@@ -36,17 +38,19 @@
 
                 <!-- 보조 버튼: ✕ 대기 취소 · ■ 중단 — 상태에 따라 아이콘·동작 전환(SecondaryAction). -->
                 <Button Content="{Binding SecondaryIcon}"
+                        Style="{StaticResource CompactIconButton}"
                         Command="{Binding SecondaryActionCommand}"
                         IsEnabled="{Binding CanSecondary}"
                         FontFamily="Segoe UI Symbol" FontSize="13"
                         Width="34" Height="26" Margin="0,0,8,0"/>
 
                 <TextBlock Text="{Binding ElapsedText}"
-                           Foreground="#FFDDDDDD" FontFamily="Consolas"
+                           Foreground="{DynamicResource BaeTextPrimary}" FontFamily="Consolas"
                            VerticalAlignment="Center" Margin="0,0,8,0"/>
 
                 <!-- 접기(«): 녹화 영상 가림 최소화용. 클릭 시 펼치기 버튼 + 상태 색 점만 남긴다. -->
                 <Button Content="«"
+                        Style="{StaticResource CompactIconButton}"
                         Command="{Binding ToggleControlsCollapsedCommand}"
                         FontSize="13" Width="26" Height="26"/>
 
@@ -58,6 +62,7 @@
                         Visibility="{Binding ControlsCollapsed, Converter={StaticResource BoolToVisibilityConverter}}">
 
                 <Button Content="»"
+                        Style="{StaticResource CompactIconButton}"
                         Command="{Binding ToggleControlsCollapsedCommand}"
                         FontSize="13" Width="26" Height="26" Margin="0,0,6,0"/>
 

@@ -1,0 +1,55 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- design.onulkit.com: Light Scheme (bae tokens) -->
+    <Color x:Key="BaeAccentColor">#C4B5FD</Color>
+    <Color x:Key="BaeAccentHoverColor">#D3C2FF</Color>
+    <Color x:Key="BaeAccentPressColor">#AC9BEF</Color>
+    <Color x:Key="BaeAccentTextColor">#000000</Color>
+    <Color x:Key="BaeAccentFgColor">#6D28D9</Color>
+    <Color x:Key="BaeAccentTintColor">#206D28D9</Color>
+
+    <Color x:Key="BaeBgColor">#F3F3F3</Color>
+    <Color x:Key="BaeBgAltColor">#EBEBEB</Color>
+    <Color x:Key="BaeSurfaceColor">#FFFFFF</Color>
+    <Color x:Key="BaeSurfaceAltColor">#F4F4F5</Color>
+    <Color x:Key="BaeSurfaceHoverColor">#E8E8EA</Color>
+    <Color x:Key="BaeSurfacePressColor">#DCDCDF</Color>
+
+    <Color x:Key="BaeBorderColor">#D9D9DC</Color>
+    <Color x:Key="BaeBorderHoverColor">#BDBDC2</Color>
+    <Color x:Key="BaeDividerColor">#E4E4E7</Color>
+
+    <Color x:Key="BaeTextPrimaryColor">#1B1B1F</Color>
+    <Color x:Key="BaeTextMutedColor">#45454D</Color>
+    <Color x:Key="BaeTextDimColor">#606067</Color>
+
+    <Color x:Key="BaeDangerColor">#C62828</Color>
+    <Color x:Key="BaeSuccessColor">#256B29</Color>
+    <Color x:Key="BaeWarnColor">#8A5306</Color>
+
+    <SolidColorBrush x:Key="BaeAccent" Color="{StaticResource BaeAccentColor}"/>
+    <SolidColorBrush x:Key="BaeAccentHover" Color="{StaticResource BaeAccentHoverColor}"/>
+    <SolidColorBrush x:Key="BaeAccentPress" Color="{StaticResource BaeAccentPressColor}"/>
+    <SolidColorBrush x:Key="BaeAccentText" Color="{StaticResource BaeAccentTextColor}"/>
+    <SolidColorBrush x:Key="BaeAccentFg" Color="{StaticResource BaeAccentFgColor}"/>
+    <SolidColorBrush x:Key="BaeAccentTint" Color="{StaticResource BaeAccentTintColor}"/>
+
+    <SolidColorBrush x:Key="BaeBg" Color="{StaticResource BaeBgColor}"/>
+    <SolidColorBrush x:Key="BaeBgAlt" Color="{StaticResource BaeBgAltColor}"/>
+    <SolidColorBrush x:Key="BaeSurface" Color="{StaticResource BaeSurfaceColor}"/>
+    <SolidColorBrush x:Key="BaeSurfaceAlt" Color="{StaticResource BaeSurfaceAltColor}"/>
+    <SolidColorBrush x:Key="BaeSurfaceHover" Color="{StaticResource BaeSurfaceHoverColor}"/>
+    <SolidColorBrush x:Key="BaeSurfacePress" Color="{StaticResource BaeSurfacePressColor}"/>
+
+    <SolidColorBrush x:Key="BaeBorder" Color="{StaticResource BaeBorderColor}"/>
+    <SolidColorBrush x:Key="BaeBorderHover" Color="{StaticResource BaeBorderHoverColor}"/>
+    <SolidColorBrush x:Key="BaeDivider" Color="{StaticResource BaeDividerColor}"/>
+
+    <SolidColorBrush x:Key="BaeTextPrimary" Color="{StaticResource BaeTextPrimaryColor}"/>
+    <SolidColorBrush x:Key="BaeTextMuted" Color="{StaticResource BaeTextMutedColor}"/>
+    <SolidColorBrush x:Key="BaeTextDim" Color="{StaticResource BaeTextDimColor}"/>
+
+    <SolidColorBrush x:Key="BaeDanger" Color="{StaticResource BaeDangerColor}"/>
+    <SolidColorBrush x:Key="BaeSuccess" Color="{StaticResource BaeSuccessColor}"/>
+    <SolidColorBrush x:Key="BaeWarn" Color="{StaticResource BaeWarnColor}"/>
+</ResourceDictionary>
